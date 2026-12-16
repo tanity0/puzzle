@@ -1,0 +1,43 @@
+# main のゲームを GitHub Pages（gh-pages ブランチ）に公開する。ブラウザで動作を確かめながら制作するため。
+# 公開先: https://tanity0.github.io/puzzle/ （依頼エディタは editor.html）
+name: GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Pages に公開
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      # Electron 本体などのダウンロードは不要なので install スクリプトは動かさない
+      - run: npm ci --ignore-scripts
+      - run: node tools/build-www.mjs
+      - name: 依頼エディタも載せる
+        run: |
+          cp editor.html www/
+          cp js/editor.js www/js/
+          cp css/editor.css www/css/
+          mkdir -p www/resources && cp resources/icon-source.svg www/resources/
+          touch www/.nojekyll
+      - name: gh-pages ブランチへ反映
+        working-directory: www
+        run: |
+          git init -q -b gh-pages
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Deploy ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
