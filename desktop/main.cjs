@@ -23,11 +23,15 @@ function initSteam() {
   try {
     const steamworks = require('steamworks.js');
     steam = steamworks.init(config.steamAppId);
+    // オーバーレイ用の起動オプションは app の準備完了より前に追加しないと効かないため、
+    // initSteam() はトップレベルで呼ぶ。Steam が動いている時だけ有効にする
+    steamworks.electronEnableSteamOverlay();
   } catch (err) {
     // Steam クライアントが起動していない開発環境などでは実績なしで動かす
     console.warn(`Steam を初期化できませんでした: ${err.message}`);
   }
 }
+initSteam();
 
 // ---------------------------------------------------------------- セーブ（Steam Cloud の対象ファイル）
 
@@ -100,16 +104,7 @@ app.whenReady().then(() => {
     });
   });
   if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
-  initSteam();
   createWindow();
 });
 
 app.on('window-all-closed', () => app.quit());
-
-// Steam オーバーレイ用の起動オプションは app の準備完了より前に追加する必要があるため、
-// steamworks.js の説明どおりファイルの最後（トップレベル）で呼ぶ
-try {
-  require('steamworks.js').electronEnableSteamOverlay();
-} catch (err) {
-  console.warn(`Steam オーバーレイを有効にできませんでした: ${err.message}`);
-}
