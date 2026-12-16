@@ -63,6 +63,11 @@ export function unlockAchievement(id) {
   // iOS（Game Center）/ Android（Play Games）は未対応。対応時はここにプラグイン呼び出しを足す。
 }
 
+// セーブ上は取得済みの実績をまとめて送り直す（解除済みの実績を送っても通知は出ない）
+export function syncAchievements(ids) {
+  ids.forEach(unlockAchievement);
+}
+
 // ---------------------------------------------------------------- アプリの状態
 
 export function onPause(cb) {

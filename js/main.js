@@ -29,6 +29,8 @@ const save = await store.load();
 sfx.setEnabled(save.settings.sound);
 platform.setHaptics(save.settings.haptics);
 document.documentElement.dataset.platform = platform.kind;
+// Steam が起動していない時に取った実績も Steam 側で解除されるよう、起動のたびに送り直す
+platform.syncAchievements(Object.keys(save.achievements));
 
 function achieve(id) {
   if (PREVIEW || save.achievements[id]) return;
@@ -59,6 +61,7 @@ const ui = {
   hintCount: $('#hint-count'),
   scare: $('#scare'),
   menu: $('#menu'),
+  pauseBtn: $('#btn-pause'),
 };
 
 let meta = { title: 'かくれさま', requests: [] };
@@ -259,6 +262,7 @@ class Game {
     this.exorcising = false; // 「祓」で核を指定する状態
     this.nextEvent = rand(18, 35);
     this.hintEl = null;
+    this.timers = []; // 除霊演出のタイマー。destroy で止める
   }
 
   async start(src) {
@@ -282,6 +286,7 @@ class Game {
     }
     renderLetter(this.req);
     setLetter(true);
+    ui.pauseBtn.disabled = false;
     this.last = performance.now();
     this.locked = false;
     this.updateHud();
@@ -447,6 +452,8 @@ class Game {
     vp.locked = true;
     clearInterval(this.timer);
     this.clearHint();
+    // 除霊の演出中（結果画面まで）は中断させない。中断すると後から結果画面が割り込むため
+    ui.pauseBtn.disabled = true;
     sfx.exorcise();
     platform.vibrate('heavy');
     const b = bbox(this.core);
@@ -461,7 +468,7 @@ class Game {
     seal.appendChild(svgEl('circle', { class: 'seal-glow', r: size * 0.9 }));
     ui.overlay.appendChild(seal);
     ui.stageWrap.classList.add('purified');
-    setTimeout(() => toast(this.req.exorcised || '霊障は祓われた。', 3200, true), 900);
+    this.timers.push(setTimeout(() => toast(this.req.exorcised || '霊障は祓われた。', 3200, true), 900));
 
     const time = this.elapsed + this.penalty;
     const all = this.found.size === this.traces.length;
@@ -469,9 +476,9 @@ class Game {
     const score = (time + this.hints * 10 + this.misses * 3) / (this.traces.length + 1);
     let rank = score <= 12 ? 'S' : score <= 20 ? 'A' : 'B';
     if (!all) rank = this.found.size * 2 >= this.traces.length ? 'B' : 'C';
-    setTimeout(() => this.onFinish({
+    this.timers.push(setTimeout(() => this.onFinish({
       time, misses: this.misses, hints: this.hints, rank, found: this.found.size, total: this.traces.length, all,
-    }), 4200);
+    }), 4200));
   }
 
   hint() {
@@ -530,6 +537,8 @@ class Game {
   destroy() {
     this.done = true;
     clearInterval(this.timer);
+    this.timers.forEach(clearTimeout);
+    this.timers = [];
     this.clearHint();
   }
 }
@@ -684,7 +693,9 @@ function wire() {
   });
   $('#btn-settings').onclick = () => openMenu(false);
   $('#btn-inbox-back').onclick = () => show('screen-title');
-  $('#btn-pause').onclick = () => openMenu(true);
+  $('#btn-pause').onclick = () => {
+    if (!game?.done) openMenu(true);
+  };
   $('#btn-hint').onclick = () => game?.hint();
   $('#btn-exorcise').onclick = () => game?.toggleExorcise();
   $('#btn-letter').onclick = () => toggleLetter();
@@ -781,6 +792,7 @@ function onBack() {
   if (!ui.menu.hidden) return closeMenu();
   const screen = activeScreen();
   if (screen === 'screen-play') {
+    if (game?.done) return; // 除霊の演出中は結果画面を待つ
     if (game?.exorcising) return game.toggleExorcise();
     if (ui.letter.classList.contains('open') && game && !game.done) return toggleLetter(false);
     return openMenu(true);

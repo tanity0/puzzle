@@ -2,7 +2,7 @@
   "name": "kakuresama",
   "productName": "かくれさま",
   "version": "0.1.0",
-  "description": "和風ホラー・アイテム探しゲーム「かくれさま —朧屋敷の神隠し—」",
+  "description": "和風ホラー写真除霊ゲーム「かくれさま —写真除霊の依頼簿—」",
   "private": true,
   "main": "desktop/main.cjs",
   "scripts": {

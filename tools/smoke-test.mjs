@@ -122,7 +122,13 @@ async function run(name, viewport, opts = {}) {
   const core = REQ.items.find((it) => it.core);
   await page.click('#btn-exorcise');
   await tapAt(await toScreen(insidePoint(core)));
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(300);
+  // 除霊の演出中は中断できない（中断すると後から結果画面が割り込んでいた）
+  if (!(await page.$eval('#btn-pause', (b) => b.disabled))) errors.push(`${name}: 除霊中に中断ボタンが押せる`);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(200);
+  if (!(await page.$eval('#menu', (m) => m.hidden))) errors.push(`${name}: 除霊中に Esc で中断メニューが開く`);
+  await page.waitForTimeout(1000);
   await page.screenshot({ path: `${OUT}/${name}-6-exorcise.png` });
   await page.waitForSelector('#screen-result.active', { timeout: 6000 }).catch(() => errors.push(`${name}: 除霊後に結果画面へ行かない`));
   await page.waitForTimeout(500);
